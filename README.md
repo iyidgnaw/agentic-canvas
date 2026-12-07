@@ -4,6 +4,8 @@ A local-first canvas for long-form Q&A. One topic is one JSON file; each answer 
 
 The canvas is a single static HTML page served by a small local Node process. No database, no framework, no build pipeline. Markdown rendering is the only vendored dependency.
 
+![Agentic Canvas demo](assets/demo.png)
+
 ## Features
 
 - Infinite canvas with pan, zoom, minimap, fit, search, and a reading panel
