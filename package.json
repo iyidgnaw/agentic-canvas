@@ -1,0 +1,28 @@
+{
+  "name": "agentic-canvas",
+  "version": "0.1.0",
+  "description": "A local-first, agent-operable canvas for long-form Q&A and diagrams.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "keywords": [
+    "canvas",
+    "llm",
+    "agent",
+    "diagram",
+    "archify",
+    "local-first"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node serve.mjs",
+    "demo:build": "node build.mjs examples/demo.topic.canvas.json examples/demo.canvas.html",
+    "demo:serve": "node serve.mjs examples/demo.topic.canvas.json --port 8787"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iyidgnaw/agentic-canvas.git"
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+config.json
+history/
+.DS_Store
+*.log
+examples/diagrams/
+examples/demo.canvas.html

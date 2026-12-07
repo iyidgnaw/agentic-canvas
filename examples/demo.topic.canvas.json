@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "meta": {
+    "title": "Agentic Canvas Demo",
+    "created": "2026-12-07",
+    "locale": "en",
+    "revision": 0
+  },
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "round": 1,
+      "title": "What happens to a prompt inside an LLM?",
+      "body_md": "Walk through tokenization, prefill, decode, and sampling.",
+      "parent": null,
+      "status": "answered",
+      "revision": 1,
+      "created": "2026-12-07T00:00:00.000Z",
+      "updated": "2026-12-07T00:00:00.000Z"
+    },
+    {
+      "id": "a1",
+      "kind": "answer",
+      "round": 1,
+      "title": "From prompt to next token",
+      "body_md": "## 1. Tokenize\n\nThe prompt is split into token IDs using the model's tokenizer. The chat template adds the role markers and special tokens the model was trained on.\n\n## 2. Prefill\n\nAll prompt tokens go through the model in parallel. Each layer computes K/V and writes them to the KV cache. The last position produces the first next-token distribution.\n\n## 3. Decode\n\nGeneration then adds one token at a time. Each step computes Q/K/V for the new token only, attends over the cached K/V, and samples the next token.\n\n## 4. Sample\n\nLogits are turned into probabilities. Greedy, temperature, top-k, top-p, and min-p are different rules for picking the next token.\n\n| Phase | Work | Main metric |\n|:--|:--|:--|\n| Prefill | all prompt tokens in parallel | TTFT |\n| Decode | one token per step | TPOT |",
+      "parent": "q1",
+      "status": "done",
+      "revision": 1,
+      "created": "2026-12-07T00:00:00.000Z",
+      "updated": "2026-12-07T00:00:00.000Z"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "round": 2,
+      "title": "Why does KV cache dominate deployment memory?",
+      "body_md": "Use a small model as an example and show the per-token cache cost.",
+      "parent": "a1",
+      "status": "answered",
+      "revision": 1,
+      "created": "2026-12-07T00:00:00.000Z",
+      "updated": "2026-12-07T00:00:00.000Z",
+      "anchor": {
+        "quote": "Each layer computes K/V and writes them to the KV cache."
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "answer",
+      "round": 2,
+      "title": "The cache math",
+      "body_md": "For a model with 24 layers, 2 KV heads, and head_dim 64 in fp16:\n\n```text\n2 (K and V) x 24 layers x 2 KV heads x 64 dims = 6,144 values\n6,144 x 2 bytes ≈ 12 KB per token\n```\n\nSo 32k context is roughly 384 MB, and a batch of 32 at 8k context is roughly 3 GB. That can dwarf the quantized weights.\n\nThis is why GQA, paged KV cache, and context/batch limits matter: decode is memory-bound, and the cache grows linearly with both context length and concurrency.",
+      "parent": "q2",
+      "status": "done",
+      "revision": 1,
+      "created": "2026-12-07T00:00:00.000Z",
+      "updated": "2026-12-07T00:00:00.000Z"
+    }
+  ],
+  "edges": [
+    { "from": "q1", "to": "a1", "label": "answer", "kind": "answer" },
+    { "from": "a1", "to": "q2", "label": "follow-up", "kind": "followup" },
+    { "from": "q2", "to": "a2", "label": "answer", "kind": "answer" }
+  ],
+  "main_path": ["q1", "a1", "q2", "a2"],
+  "view": { "x": 0, "y": 0, "k": 1, "selected": null, "reader": null },
+  "ui": { "theme": "auto", "reading_mode": false, "show_merged": false }
+}
