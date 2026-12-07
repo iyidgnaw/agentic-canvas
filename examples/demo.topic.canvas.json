@@ -4,7 +4,8 @@
     "title": "Agentic Canvas Demo",
     "created": "2026-12-07",
     "locale": "en",
-    "revision": 0
+    "revision": 0,
+    "updated": "2026-12-07T10:32:33.013Z"
   },
   "nodes": [
     {
@@ -17,7 +18,11 @@
       "status": "answered",
       "revision": 1,
       "created": "2026-12-07T00:00:00.000Z",
-      "updated": "2026-12-07T00:00:00.000Z"
+      "updated": "2026-12-07T00:00:00.000Z",
+      "w": 560,
+      "h": 152,
+      "x": 80,
+      "y": 80
     },
     {
       "id": "a1",
@@ -29,7 +34,11 @@
       "status": "done",
       "revision": 1,
       "created": "2026-12-07T00:00:00.000Z",
-      "updated": "2026-12-07T00:00:00.000Z"
+      "updated": "2026-12-07T00:00:00.000Z",
+      "w": 560,
+      "h": 356,
+      "x": 720,
+      "y": 80
     },
     {
       "id": "q2",
@@ -44,7 +53,11 @@
       "updated": "2026-12-07T00:00:00.000Z",
       "anchor": {
         "quote": "Each layer computes K/V and writes them to the KV cache."
-      }
+      },
+      "w": 560,
+      "h": 220,
+      "x": 720,
+      "y": 672
     },
     {
       "id": "a2",
@@ -56,15 +69,49 @@
       "status": "done",
       "revision": 1,
       "created": "2026-12-07T00:00:00.000Z",
-      "updated": "2026-12-07T00:00:00.000Z"
+      "updated": "2026-12-07T00:00:00.000Z",
+      "w": 560,
+      "h": 330,
+      "x": 80,
+      "y": 672
     }
   ],
   "edges": [
-    { "from": "q1", "to": "a1", "label": "answer", "kind": "answer" },
-    { "from": "a1", "to": "q2", "label": "follow-up", "kind": "followup" },
-    { "from": "q2", "to": "a2", "label": "answer", "kind": "answer" }
+    {
+      "from": "q1",
+      "to": "a1",
+      "label": "answer",
+      "kind": "answer"
+    },
+    {
+      "from": "a1",
+      "to": "q2",
+      "label": "follow-up",
+      "kind": "followup"
+    },
+    {
+      "from": "q2",
+      "to": "a2",
+      "label": "answer",
+      "kind": "answer"
+    }
   ],
-  "main_path": ["q1", "a1", "q2", "a2"],
-  "view": { "x": 0, "y": 0, "k": 1, "selected": null, "reader": null },
-  "ui": { "theme": "auto", "reading_mode": false, "show_merged": false }
+  "main_path": [
+    "q1",
+    "a1",
+    "q2",
+    "a2"
+  ],
+  "view": {
+    "x": 385.412147505423,
+    "y": 68.87201735357918,
+    "k": 0.5140997830802603,
+    "selected": null,
+    "reader": null
+  },
+  "ui": {
+    "theme": "auto",
+    "reading_mode": false,
+    "show_merged": false
+  }
 }
