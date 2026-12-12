@@ -115,7 +115,13 @@ export function apply(ctx, rawConfig = {}) {
         const slash = after.indexOf('/')
         if (slash < 0) throw new HttpError(404, '路径不完整')
         const token = after.slice(0, slash)
-        const inner = decodeURIComponent(after.slice(slash + 1))
+        let inner = decodeURIComponent(after.slice(slash + 1))
+        let pane
+        const paneMatch = /^p\/([^/]+)\/(.*)$/.exec(inner)
+        if (paneMatch !== null) {
+          pane = decodeURIComponent(paneMatch[1])
+          inner = paneMatch[2]
+        }
         const file = canvasFileOf(token)
         if (inner === 'canvas.html' || inner === '') {
           const theme = url.searchParams.get('theme') ?? undefined
@@ -123,7 +129,7 @@ export function apply(ctx, rawConfig = {}) {
           const height = Number(url.searchParams.get('h'))
           const html = renderPage(file, {
             templatePath: config.templatePath,
-            apiBase: `${PREFIX}/c/${token}`,
+            apiBase: pane === undefined ? `${PREFIX}/c/${token}` : `${PREFIX}/c/${token}/p/${pane}`,
             theme,
             embed: true,
             viewport: Number.isFinite(width) && width > 0
@@ -146,10 +152,18 @@ export function apply(ctx, rawConfig = {}) {
         const slash = after.indexOf('/')
         if (slash < 0) throw new HttpError(404, '路径不完整')
         const token = after.slice(0, slash)
-        const tail = after.slice(slash)
+        let tail = after.slice(slash)
+        // The pane identity rides in the path so every call an embedded page
+        // makes carries the panel it belongs to.
+        let pane
+        const paneMatch = /^\/p\/([^/]+)/.exec(tail)
+        if (paneMatch !== null) {
+          pane = decodeURIComponent(paneMatch[1])
+          tail = tail.slice(paneMatch[0].length)
+        }
         const file = canvasFileOf(token)
         if (tail.startsWith('/api/')) {
-          const handled = await handleApi({ req, res, file, rest: tail.slice('/api'.length), host: { handoff: true, tools: CANVAS_TOOLS } })
+          const handled = await handleApi({ req, res, file, rest: tail.slice('/api'.length), pane, host: { handoff: true, tools: CANVAS_TOOLS } })
           if (handled) return
         }
         throw new HttpError(404, `未知的 API：${tail}`)

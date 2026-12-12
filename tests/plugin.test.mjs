@@ -297,6 +297,61 @@ test('asking broadcasts one SSE event carrying the question', async () => {
   }
 })
 
+test('a question asked from one pane reaches only that pane', async () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-canvas-'))
+  const { file } = seedCanvas(workspace)
+  const stamp = token(file)
+  const server = await mount(workspace)
+  try {
+    const created = await (await fetch(`${server.origin}/plugin/agentic-canvas/c/${stamp}/api/questions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ parent_id: 'a1', body_md: '只在 A 面板出现' }),
+    })).json()
+
+    const controllerA = new AbortController()
+    const controllerB = new AbortController()
+    const paneA = await fetch(`${server.origin}/plugin/agentic-canvas/c/${stamp}/api/events?pane=pane-a`, { signal: controllerA.signal })
+    const paneB = await fetch(`${server.origin}/plugin/agentic-canvas/c/${stamp}/api/events?pane=pane-b`, { signal: controllerB.signal })
+    const readerA = paneA.body.getReader()
+    const readerB = paneB.body.getReader()
+    const decoder = new TextDecoder()
+    let bufferB = ''
+    readerB.read().then(({ value }) => { bufferB += decoder.decode(value, { stream: true }) })
+
+    // A's page asks; A's subscriber must see it, B's must not.
+    const asked = await fetch(`${server.origin}/plugin/agentic-canvas/c/${stamp}/p/pane-a/api/ask`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ question_id: created.node.id }),
+    })
+    assert.equal(asked.status, 202)
+
+    let bufferA = ''
+    const deadline = Date.now() + 3000
+    while (Date.now() < deadline && !bufferA.includes('event: ask')) {
+      const { value, done } = await readerA.read()
+      if (done) break
+      bufferA += decoder.decode(value, { stream: true })
+    }
+    await new Promise(resolve => setTimeout(resolve, 300))
+    const extra = await Promise.race([
+      readerB.read().then(({ value, done }) => (done ? '' : decoder.decode(value, { stream: true }))),
+      new Promise(resolve => setTimeout(() => resolve(''), 300)),
+    ])
+    bufferB += extra
+
+    assert.match(bufferA, /event: ask/, 'pane A receives the hand-off')
+    assert.ok(!bufferB.includes('event: ask'), 'pane B stays quiet')
+    assert.ok(!bufferB.includes('只在 A 面板出现'), 'pane B never sees the question')
+    controllerA.abort()
+    controllerB.abort()
+  } finally {
+    await server.close()
+    fs.rmSync(workspace, { recursive: true, force: true })
+  }
+})
+
 test('assets beside the canvas are served, anything outside is not', async () => {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-canvas-'))
   const { file } = seedCanvas(workspace)

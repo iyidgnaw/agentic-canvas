@@ -77,6 +77,20 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * A pane identity for one mounted panel: the page it hosts uses it in every
+     * API call, so a hand-off comes back to *this* panel and not to every other
+     * session that happens to have the same canvas open.
+     * @returns {string} a short unique id.
+     */
+    function newPaneId() {
+      try {
+        return `pane-${crypto.randomUUID().slice(0, 8)}`
+      } catch {
+        return `pane-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+      }
+    }
+
+    /**
      * The embedded renderer's page address for one canvas.
      * @param {string} file - absolute canvas path.
      * @param {'light'|'dark'} theme - the DSH color scheme to draw in.
@@ -84,10 +98,10 @@ window.__ModuleLoader__.load({
      *   host can frame the graph for it instead of centring a wider graph.
      * @returns {string} same-origin URL.
      */
-    function pageUrl(file, theme, viewport) {
+    function pageUrl(file, theme, viewport, pane) {
       const width = Math.max(120, Math.round(viewport.width))
       const height = Math.max(120, Math.round(viewport.height))
-      return `${PREFIX}/page/${encodeToken(file)}/canvas.html?theme=${theme}&w=${width}&h=${height}`
+      return `${PREFIX}/page/${encodeToken(file)}/p/${pane}/canvas.html?theme=${theme}&w=${width}&h=${height}`
     }
 
     /**
@@ -95,8 +109,8 @@ window.__ModuleLoader__.load({
      * @param {string} file - absolute canvas path.
      * @returns {string} same-origin URL prefix.
      */
-    function apiBase(file) {
-      return `${PREFIX}/c/${encodeToken(file)}`
+    function apiBase(file, pane) {
+      return `${PREFIX}/c/${encodeToken(file)}/p/${pane}`
     }
 
     /** Remembered pick, so reopening the tab lands on the same canvas. */
@@ -187,6 +201,7 @@ window.__ModuleLoader__.load({
       const [listing, setListing] = useState({ phase: 'loading', root: '', canvases: [], error: null })
       const [selected, setSelected] = useState(null)
       const [reloadSeq, setReloadSeq] = useState(0)
+      const [pane] = useState(newPaneId)
       const [scheme, setScheme] = useState(() => currentScheme(props.theme))
       const [viewport, setViewport] = useState({ width: 560, height: 520 })
       const frameHost = useRef(null)
@@ -235,6 +250,8 @@ window.__ModuleLoader__.load({
        * draft always wins over auto-sending: it is never silently sent.
        */
       const routeAsk = useCallback(ask => {
+        // Belt and braces: the host already scopes hand-offs to one pane.
+        if (typeof ask.pane === 'string' && ask.pane !== pane) return
         const announce = message => {
           setNotice(message)
           window.setTimeout(() => setNotice(null), 4000)
@@ -257,12 +274,12 @@ window.__ModuleLoader__.load({
         const text = questionDraft(ask)
         inputActions.setDraft(base === '' ? text : `${base}\n\n${text}`)
         announce(`已填入输入框：${ask.question_id ?? '问题'}（回车发送）`)
-      }, [inputActions])
+      }, [inputActions, pane])
 
       useEffect(() => {
         if (selected === null) return undefined
         const relative = listing.canvases.find(row => row.path === selected)?.rel
-        const source = new EventSource(`${apiBase(selected)}/api/events`)
+        const source = new EventSource(`${apiBase(selected, pane)}/api/events?pane=${pane}`)
         const onAsk = event => {
           try {
             const ask = JSON.parse(event.data)
@@ -276,7 +293,7 @@ window.__ModuleLoader__.load({
           source.removeEventListener('ask', onAsk)
           source.close()
         }
-      }, [selected, listing.canvases, routeAsk])
+      }, [selected, listing.canvases, routeAsk, pane])
 
       // The renderer fits its camera when it loads and never refits on resize,
       // so a pane that just went fullscreen (or was dragged wider) needs a fresh
@@ -387,7 +404,7 @@ window.__ModuleLoader__.load({
       } else {
         body = h('iframe', {
           key: `${selected}#${reloadSeq}`,
-          src: pageUrl(selected, scheme, viewport),
+          src: pageUrl(selected, scheme, viewport, pane),
           title: row?.title ?? 'Canvas',
           style: { flex: '1 1 auto', width: '100%', border: '0', background: 'transparent' },
         })
