@@ -195,6 +195,13 @@
   }
   .more { margin-top: 8px; background: transparent; border: 0; color: var(--accent); padding: 0; font-size: 12.5px; }
   .more:hover { background: transparent; text-decoration: underline; }
+  .sources { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
+  .sources-label { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .source-chip {
+    font-size: 11.5px; border: 1px solid var(--line); background: var(--surface-2);
+    border-radius: 999px; padding: 4px 9px; color: var(--ink-soft);
+  }
+  .source-chip:hover { border-color: var(--blue); color: var(--blue); }
   .diagrams { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 14px; }
   .diagrams figure { margin: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface-2); }
   .diagrams img { display: block; width: 100%; height: auto; max-height: 130px; object-fit: contain; background: #fff; }
@@ -773,6 +780,7 @@
     const s = n.status || (n.kind === "question" ? "pending" : "done");
     if (s === "pending") return `<span class="chip pending">pending</span>`;
     if (s === "streaming") return `<span class="chip streaming">生成中</span>`;
+    if (s === "draft") return `<span class="chip pending">草稿</span>`;
     if (s === "merged") return `<span class="chip merged">已合并</span>`;
     return `<span class="chip done">${n.kind === "question" ? "已提问" : "done"}</span>`;
   }
@@ -790,6 +798,18 @@
         ${label ? `<figcaption>${esc(label)}</figcaption>` : ""}
       </figure>`;
     }).join("")}</div>`;
+  }
+
+  function sourcesHtml(n) {
+    if (n.kind !== "note") return "";
+    const srcs = (state.data.edges || [])
+      .filter((e) => e.to === n.id && e.kind === "synthesizes")
+      .map((e) => nodeById(e.from))
+      .filter(Boolean);
+    if (!srcs.length) return "";
+    return `<div class="sources"><span class="sources-label">来源</span>${srcs.map((s) =>
+      `<button class="source-chip" data-source="${escAttr(s.id)}">${esc(s.title || s.id)}</button>`
+    ).join("")}</div>`;
   }
 
   function canMerge(n) {
@@ -819,6 +839,7 @@
         </div>
         <div class="node-actions">
           <button data-act="edit" title="编辑这个 node">编辑</button>
+          <button data-act="note" title="整理成学习笔记">整理成笔记</button>
           ${canMerge(n) ? `<button data-act="merge" title="合并回原文">合并</button>` : ""}
           <button data-act="link" title="复制深链接">链接</button>
         </div>
@@ -828,6 +849,7 @@
       <div class="md" data-body-node="${escAttr(n.id)}">${md(body)}</div>
       ${showMore ? `<button class="more" data-act="read">展开全文 →</button>` : ""}
       ${diagramsHtml(n)}
+      ${sourcesHtml(n)}
       <div class="node-foot">
         ${n.revision ? `<span>rev ${n.revision}</span>` : ""}
         ${n.updated ? `<span>${shortTime(n.updated)}</span>` : ""}
@@ -842,6 +864,13 @@
         if (act === "read") openReader(n.id);
         if (act === "link") copyLink(n.id);
         if (act === "merge") proposeMerge(n.id);
+        if (act === "note") createNoteFrom(n.id);
+        return;
+      }
+      const source = e.target.closest("[data-source]");
+      if (source) {
+        e.preventDefault();
+        focusNode(source.dataset.source);
         return;
       }
       const diag = e.target.closest(".diagram-link");
@@ -965,10 +994,15 @@
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("d", pts.d);
       path.setAttribute("fill", "none");
-      const color = e.color || (e.kind === "followup" ? "var(--amber)" : e.kind === "merged" ? "var(--muted)" : "var(--green)");
+      const color = e.color || (
+        e.kind === "followup" ? "var(--amber)" :
+        e.kind === "merged" ? "var(--muted)" :
+        e.kind === "synthesizes" ? "var(--blue)" :
+        "var(--green)"
+      );
       path.setAttribute("stroke", color);
       path.setAttribute("stroke-width", e.kind === "answer" ? "1.8" : "1.4");
-      const dashed = e.dashed || e.kind === "followup" || e.kind === "merged";
+      const dashed = e.dashed || e.kind === "followup" || e.kind === "merged" || e.kind === "synthesizes";
       path.setAttribute("stroke-dasharray", dashed ? (e.kind === "merged" ? "3 5" : "6 5") : "0");
       path.setAttribute("marker-end", "url(#arrow)");
       path.setAttribute("opacity", "0.9");
@@ -1134,7 +1168,7 @@
     $("#reader-title").textContent = n.title || "";
     const body = $("#reader-body");
     body.dataset.bodyNode = id;
-    body.innerHTML = md(n.body_md || "") + diagramsHtml(n);
+    body.innerHTML = md(n.body_md || "") + diagramsHtml(n) + sourcesHtml(n);
     $("#reader").classList.add("open");
     $("#reader").setAttribute("aria-hidden", "false");
     selectNode(id, remote);
@@ -1459,6 +1493,10 @@
     });
   }
 
+  function createNoteFrom(id) {
+    sendAgent(`把 ${id} 及其相关上下文整理成一篇学习笔记。先读取需要的 node，写完整 md，再调用 canvas_create_note，source_ids 选真正用到的节点。`);
+  }
+
   function sendAgent(message) {
     if (!requireServer()) return;
     if (!message.trim()) return;
@@ -1686,6 +1724,8 @@
 
     $("#reader-close").addEventListener("click", () => closeReader());
     $("#reader-body").addEventListener("click", (e) => {
+      const source = e.target.closest("[data-source]");
+      if (source) { e.preventDefault(); focusNode(source.dataset.source); return; }
       const a = e.target.closest(".diagram-link");
       if (a) { e.preventDefault(); openDiagram(a.dataset.diagram, a.dataset.title); }
     });

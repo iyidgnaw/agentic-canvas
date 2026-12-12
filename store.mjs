@@ -5,7 +5,8 @@ export const SCHEMA_VERSION = 1;
 
 const ID_RE = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
 const KINDS = new Set(["question", "answer", "note"]);
-const STATUSES = new Set(["pending", "streaming", "answered", "merged", "done"]);
+const STATUSES = new Set(["pending", "streaming", "answered", "merged", "done", "draft"]);
+const EDGE_KINDS = new Set(["answer", "followup", "reference", "merged", "synthesizes"]);
 
 export function nowIso() {
   return new Date().toISOString();
@@ -66,6 +67,40 @@ export function validateTopic(data) {
     for (const e of data.edges) {
       if (!e || !ids.has(e.from) || !ids.has(e.to)) {
         errors.push(`edge ${JSON.stringify(e)} references a missing node`);
+        continue;
+      }
+      if (e.kind != null && !EDGE_KINDS.has(e.kind)) {
+        errors.push(`edge ${e.from}->${e.to}: invalid kind ${String(e.kind)}`);
+      }
+      if (e.kind === "synthesizes" && e.from === e.to) {
+        errors.push(`edge ${e.from}->${e.to}: synthesizes self-loop`);
+      }
+    }
+    const syn = data.edges.filter((e) => e && e.kind === "synthesizes" && ids.has(e.from) && ids.has(e.to));
+    if (syn.length) {
+      const adj = new Map();
+      for (const e of syn) {
+        if (!adj.has(e.from)) adj.set(e.from, []);
+        adj.get(e.from).push(e.to);
+      }
+      const visiting = new Set();
+      const visited = new Set();
+      const dfs = (id) => {
+        if (visiting.has(id)) return true;
+        if (visited.has(id)) return false;
+        visiting.add(id);
+        for (const next of adj.get(id) || []) {
+          if (dfs(next)) return true;
+        }
+        visiting.delete(id);
+        visited.add(id);
+        return false;
+      };
+      for (const id of adj.keys()) {
+        if (dfs(id)) {
+          errors.push("synthesizes edges contain a cycle");
+          break;
+        }
       }
     }
   }

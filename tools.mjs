@@ -64,6 +64,26 @@ export const TOOL_DEFS = [
     },
   },
   {
+    name: "canvas_create_note",
+    description: "从若干 source node 整理出一篇学习笔记（note，快照）。先读 sources 写完整 md，再调用本工具；会创建 source→note 的 synthesizes 边。note 默认 status=draft，parent 默认第一个 source。",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        body_md: { type: "string" },
+        source_ids: { type: "array", minItems: 1, items: { type: "string" } },
+        parent: { type: "string" },
+        status: { type: "string", enum: ["draft", "done"] },
+        x: { type: "number" },
+        y: { type: "number" },
+        w: { type: "number" },
+        h: { type: "number" },
+      },
+      required: ["title", "body_md", "source_ids"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "canvas_update_node",
     description: "修改节点的标题、正文、状态、位置、尺寸、样式或锚点。只传需要改的字段。",
     parameters: {
@@ -75,7 +95,7 @@ export const TOOL_DEFS = [
           properties: {
             title: { type: "string" },
             body_md: { type: "string" },
-            status: { type: "string", enum: ["pending", "answered", "merged", "done", "streaming"] },
+            status: { type: "string", enum: ["pending", "answered", "merged", "done", "streaming", "draft"] },
             x: { type: "number" },
             y: { type: "number" },
             w: { type: "number" },
@@ -276,7 +296,14 @@ function preview(text, n = 80) {
   return String(text || "").replace(/[#*`>\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 }
 
-export function nodeSummary(n, includePreview = false) {
+function sourcesOf(data, id) {
+  return (data.edges || [])
+    .filter((e) => e.to === id && e.kind === "synthesizes")
+    .map((e) => findNode(data, e.from))
+    .filter(Boolean);
+}
+
+export function nodeSummary(n, includePreview = false, data = null) {
   return {
     id: n.id,
     kind: n.kind,
@@ -289,6 +316,7 @@ export function nodeSummary(n, includePreview = false) {
     w: n.w,
     h: n.h,
     anchor: n.anchor?.quote || null,
+    ...(n.kind === "note" && data ? { sources: sourcesOf(data, n.id).map((s) => ({ id: s.id, title: s.title, kind: s.kind })) } : {}),
     ...(includePreview ? { preview: preview(n.body_md) } : {}),
   };
 }
@@ -298,7 +326,7 @@ export function compactState(data, includePreview = false) {
     meta: { title: data.meta?.title, revision: data.meta?.revision || 0 },
     view: data.view || null,
     ui: data.ui || null,
-    nodes: (data.nodes || []).map((n) => nodeSummary(n, includePreview)),
+    nodes: (data.nodes || []).map((n) => nodeSummary(n, includePreview, data)),
     edges: data.edges || [],
     main_path: data.main_path || [],
   };
@@ -333,6 +361,7 @@ export async function executeTool(name, args = {}, data, ctx = {}) {
         ...n,
         body_md: args.include_body ? body : clip(body, 600),
         body_chars: body.length,
+        ...(n.kind === "note" ? { sources: sourcesOf(data, n.id).map((s) => ({ id: s.id, title: s.title, kind: s.kind })) } : {}),
       });
     }
 
@@ -350,7 +379,7 @@ export async function executeTool(name, args = {}, data, ctx = {}) {
         body_md: String(args.body_md || ""),
         round: Number(args.round) || (parent?.round || 1),
         parent: args.parent || null,
-        status: args.kind === "question" ? "pending" : "done",
+        status: args.kind === "question" ? "pending" : args.kind === "note" ? "draft" : "done",
         revision: 1,
         created: now,
         updated: now,
@@ -372,6 +401,40 @@ export async function executeTool(name, args = {}, data, ctx = {}) {
         );
       }
       return ok({ id, kind: node.kind, title: node.title }, "topic", true);
+    }
+
+    case "canvas_create_note": {
+      const title = String(args.title || "").trim();
+      if (!title) return fail("title 必填");
+      const sourceIds = Array.isArray(args.source_ids) ? [...new Set(args.source_ids.map(String))] : [];
+      if (!sourceIds.length) return fail("source_ids 至少 1 个");
+      const sources = sourceIds.map((id) => findNode(data, id)).filter(Boolean);
+      if (sources.length !== sourceIds.length) return fail("source_ids 中有不存在的节点");
+      const parentId = args.parent ? String(args.parent) : sourceIds[0];
+      if (!sourceIds.includes(parentId)) return fail("parent 必须在 source_ids 中");
+      const parent = findNode(data, parentId);
+      const id = newId("n");
+      const now = nowIso();
+      const note = {
+        id,
+        kind: "note",
+        round: Math.max(0, ...data.nodes.map((n) => Number(n.round) || 0)) + 1,
+        title,
+        body_md: String(args.body_md || ""),
+        parent: parentId,
+        status: args.status === "done" ? "done" : "draft",
+        revision: 1,
+        created: now,
+        updated: now,
+        x: Number.isFinite(args.x) ? args.x : (parent?.x || 0) + (parent?.w || 560) + 120,
+        y: Number.isFinite(args.y) ? args.y : (parent?.y || 0),
+        w: Number(args.w) || 560,
+        h: Number(args.h) || 420,
+        style: { tone: "blue" },
+      };
+      data.nodes.push(note);
+      for (const s of sources) addEdge(data, s.id, id, "整理", "synthesizes");
+      return ok({ id, sources: sourceIds }, "topic", true);
     }
 
     case "canvas_update_node": {

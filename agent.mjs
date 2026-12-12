@@ -100,6 +100,7 @@ function systemPrompt() {
     "6. 破坏性操作（删除、改写、合并）前说明理由；系统有撤销。",
     "7. 只做用户要求的事，不要顺手改无关内容。",
     "8. 需要画图时必须调用 canvas_create_diagram（Archify）：不要输出 ASCII/字符画，不要让用户自己画或贴 markdown。流程是先用 canvas_answer_question 写正文并拿到 answer id，再为每张图调用 canvas_create_diagram，attach_to=answer id。",
+    "9. 需要整理学习笔记时，先读取相关 node，写完整 md，再调用 canvas_create_note；note 是快照，来源以后变化不会自动更新。note 也可以被追问，answer 可以 merge 回 note。",
     "",
     "回答要完整；能用工具落盘就不要只在聊天里说。",
   ].join("\n");

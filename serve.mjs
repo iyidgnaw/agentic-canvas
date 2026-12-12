@@ -287,6 +287,19 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true, node, topic });
     }
 
+    if (url.pathname === "/api/notes" && method === "POST") {
+      const body = await readBody(req);
+      const r = await executeTool("canvas_create_note", body, topic, { topicDir: store.dir });
+      if (!r.ok) return json(res, 400, { error: r.error });
+      writeTopic(topic, "note", { snapshot: r.snapshot !== false, bumpRevision: true });
+      const node = findNode(topic, r.result.id);
+      const sources = (topic.edges || [])
+        .filter((e) => e.to === node.id && e.kind === "synthesizes")
+        .map((e) => { const s = findNode(topic, e.from); return s ? { id: s.id, title: s.title, kind: s.kind } : null; })
+        .filter(Boolean);
+      return json(res, 200, { ok: true, node: { ...node, sources }, topic });
+    }
+
     const askMatch = url.pathname === "/api/ask" && method === "POST";
     const agentMatch = url.pathname === "/api/agent" && method === "POST";
     if (askMatch || agentMatch) {

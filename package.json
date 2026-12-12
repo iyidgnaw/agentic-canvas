@@ -1,6 +1,6 @@
 {
   "name": "agentic-canvas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A local-first, agent-operable canvas for long-form Q&A and diagrams.",
   "type": "module",
   "license": "MIT",

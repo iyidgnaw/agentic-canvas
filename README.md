@@ -10,7 +10,8 @@ The canvas is a single static HTML page served by a small local Node process. No
 
 - Infinite canvas with pan, zoom, minimap, fit, search, and a reading panel
 - One node per question or answer; follow-ups can branch or merge back
-- Select text inside an answer to **ask**, **rewrite**, or **edit**
+- Learning notes synthesized from selected nodes, with source edges and follow-up support
+- Select text inside an answer or note to **ask**, **rewrite**, or **edit**
 - Inline node editing with revision checks
 - Agent loop with tool calling: nodes, edges, layout, camera, theme, reader, highlights
 - Optional [Archify](https://github.com/tt-a1i/archify) diagram generation embedded as SVG/HTML
@@ -86,6 +87,7 @@ auth:     bearer
 | `canvas_create_edge` | Create an edge |
 | `canvas_delete_edge` | Delete an edge |
 | `canvas_answer_question` | Create an answer for a question and link it |
+| `canvas_create_note` | Synthesize a note from source nodes and add `synthesizes` edges |
 | `canvas_create_diagram` | Generate an Archify diagram and attach it to a node |
 | `canvas_arrange` | Re-layout: compact, layered, force, radial, or grid |
 | `canvas_set_view` | Camera x/y/zoom, focus, selection, reader |
@@ -95,6 +97,34 @@ auth:     bearer
 | `canvas_open_reader` | Open the reading panel |
 
 Positions, sizes, camera, theme, and selection are data in the topic JSON. The agent can change them, and the UI applies them; the layout is not hard-coded in the renderer.
+
+## Notes
+
+A note is a **snapshot synthesized from one or more nodes**, not a live view. Sources are recorded as edges; the note body is independent and can be edited, asked about, or merged into.
+
+```json
+{
+  "id": "n1",
+  "kind": "note",
+  "title": "KV cache notes",
+  "body_md": "...",
+  "parent": "a1",
+  "status": "draft",
+  "revision": 1,
+  "style": { "tone": "blue" }
+}
+```
+
+```json
+{ "from": "a1", "to": "n1", "kind": "synthesizes", "label": "整理" }
+```
+
+- `synthesizes` goes **source → note**
+- `parent` is the primary source for layout; a note can have many sources
+- `POST /api/notes` or `canvas_create_note` creates the note and source edges
+- A question can anchor to a note; an answer can merge back into it
+- `GET /api/state` and `canvas_get_node` return derived `sources` for notes
+- Re-synthesizing rewrites the note and bumps `revision`; sources do not auto-update it
 
 ## Diagrams
 
@@ -145,7 +175,7 @@ Archify is optional. If it is not installed, text editing and the rest of the ag
 }
 ```
 
-`kind` is `question`, `answer`, or `note`. `status` is `pending`, `answered`, `merged`, or `done`. Every write creates a full JSON snapshot under `history/`; the Undo button restores the latest one.
+`kind` is `question`, `answer`, or `note`. `status` is `pending`, `answered`, `draft`, `merged`, or `done`. Edge kinds are `answer`, `followup`, `synthesizes`, `reference`, and `merged`. Every write creates a full JSON snapshot under `history/`; the Undo button restores the latest one.
 
 ## Security and privacy
 
