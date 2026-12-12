@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Discussion canvas",
+    "description": "Discussion canvases in the right sidebar, whose questions land in the chat box.",
+    "detail": "docs/DETAIL.md"
+  }
+}

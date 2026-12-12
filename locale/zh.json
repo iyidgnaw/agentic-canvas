@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "讨论画布",
+    "description": "在右侧边栏里画讨论画布，画布里的追问直接落进聊天输入框。",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,6 @@
+# Agentic Canvas 的 bundle 层：把宿主半与浏览器半登记成一条插件行。
+# 宿主半（index.js）注册 /plugin/agentic-canvas 路由并登记 canvas_* 工具；
+# 浏览器半（client.js）通过 package.json 的 dsh.client 声明被发现，注册右侧边栏的 canvas tab。
+- insert:
+    - id: dsh-agentic-canvas
+      name: 'dsh-agentic-canvas'

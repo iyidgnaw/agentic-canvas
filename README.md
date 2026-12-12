@@ -1,195 +1,132 @@
 # Agentic Canvas
 
-A local-first canvas for long-form Q&A. One topic is one JSON file; each answer is a node. You can select text to ask a follow-up, edit a node inline, merge a follow-up back into its source, and let an agent create, move, restyle, and connect nodes through tools.
+A local-first discussion canvas for long-form Q&A. One topic is one JSON file; one node is one question or one answer. Select text to ask a follow-up, rewrite a passage, or merge an answer back into the node it came from — and the whole discussion stays visible as a map instead of a scroll.
 
-The canvas is a single static HTML page served by a small local Node process. No database, no framework, no build pipeline. Markdown rendering is the only vendored dependency.
+It runs in two places: as a **tab in the DeepSeek Harness sidebar**, where the agent you are already talking to operates it, or as a **standalone viewer** you can `npx`-run with no agent at all.
 
-![Agentic Canvas demo](assets/demo.png)
+![The canvas tab beside the chat](docs/screenshots/panel.png)
 
-## Features
+## One agent, not two
 
-- Infinite canvas with pan, zoom, minimap, fit, search, and a reading panel
-- One node per question or answer; follow-ups can branch or merge back
-- Learning notes synthesized from selected nodes, with source edges and follow-up support
-- Select text inside an answer or note to **ask**, **rewrite**, or **edit**
-- Inline node editing with revision checks
-- Agent loop with tool calling: nodes, edges, layout, camera, theme, reader, highlights
-- Optional [Archify](https://github.com/tt-a1i/archify) diagram generation embedded as SVG/HTML
-- Local server with SSE updates, history snapshots, undo, and provider settings
-- Providers: `mock` (no key), `openai-compatible`, `anthropic` (API key or bearer token)
+The canvas has no model of its own: no provider key, no settings dialog, no second agent loop ticking next to the one you are talking to.
 
-## Quickstart
+Instead the canvas is a **tool surface**. In DSH it registers thirteen `canvas_*` tools, so "answer this question", "rewrite that paragraph", "tidy the layout", "hang this diagram on that node" are just tool calls in the conversation you were already having. A question asked inside the canvas becomes a `pending` node **and** a message in the chat — the answer comes back as a new node, and the canvas redraws from the file.
 
-Requires Node.js 20.11 or newer.
+Standalone keeps the picture and the editor, and says plainly that answering needs an agent.
 
-```bash
-git clone https://github.com/iyidgnaw/agentic-canvas.git
-cd agentic-canvas
+## Two faces
 
-# Build the demo as a standalone HTML file
-node build.mjs examples/demo.topic.canvas.json examples/demo.canvas.html
+| | In DeepSeek Harness | Standalone |
+|:--|:--|:--|
+| Open it | Right sidebar → **Canvas** (or the tab strip's add menu) | `npx agentic-canvas serve topic.canvas.json` |
+| Ask / rewrite / merge | Sent to the session's agent, which edits the canvas with tools | Not available — the canvas says so |
+| Pan, zoom, read, edit, drag nodes | Yes | Yes |
+| Fullscreen (chat folded away) | Yes, the tab strip's **Fullscreen** | — |
+| Live updates | SSE from the file watcher | SSE from the file watcher |
 
-# Or run the interactive canvas
-node serve.mjs examples/demo.topic.canvas.json --port 8787
-```
+Select text inside a node and the toolbar offers **追问 / 改写 / 编辑** (ask / rewrite / edit). Ask waits for you to press Enter; rewrite and merge are sent immediately, because clicking was already the decision. If the input box already has text in it, nothing is sent on your behalf.
 
-Open http://127.0.0.1:8787/.
-
-The default provider is `mock`, so the full ask/edit/agent loop works without an API key. To use a real model, open the ⚙ settings in the top right.
-
-## Configuration
-
-The server reads provider settings from `config.json` at the repository root, or from environment variables. Environment variables win.
-
-| Variable | Meaning |
-|:--|:--|
-| `CANVAS_LLM_PROVIDER` | `mock`, `openai-compatible`, or `anthropic` |
-| `CANVAS_LLM_BASE_URL` | API base URL |
-| `CANVAS_LLM_API_KEY` | Provider key |
-| `CANVAS_LLM_AUTH_MODE` | `x-api-key` or `bearer` (Anthropic-compatible gateways) |
-| `CANVAS_LLM_MODEL` | Model name |
-| `CANVAS_LLM_MAX_TOKENS` | Per-call output cap (not context length) |
-
-Settings written from the UI go to `config.json`, which is gitignored. The key stays server-side and is never returned to the browser.
-
-Examples:
+## The file
 
 ```text
-# Anthropic
-provider: anthropic
-base_url: https://api.anthropic.com
-model:    claude-sonnet-5-5
-auth:     x-api-key
-
-# OpenAI-compatible
-provider: openai-compatible
-base_url: https://api.openai.com/v1
-model:    gpt-4o-mini
-
-# Any Anthropic-compatible gateway that uses bearer auth
-provider: anthropic
-base_url: https://gateway.example.com/provider
-model:    your-model-id
-auth:     bearer
+<topic>/
+├── topic.canvas.json    # the canvas: nodes / edges / main_path / view / ui
+├── history/             # a snapshot before every write; undo reads the newest
+├── diagrams/            # SVGs and interactive HTML hung on nodes
+└── canvas.html          # optional static build
 ```
-
-## Agent tools
-
-`GET /api/tools` returns the full JSON Schema. The agent can call:
-
-| Tool | Purpose |
-|:--|:--|
-| `canvas_get_state` | Compact node/edge/view/UI state |
-| `canvas_get_node` | One node; summary by default, full body on request |
-| `canvas_create_node` | Create question/answer/note with optional position, size, style, anchor |
-| `canvas_update_node` | Edit title/body/status/position/size/style/anchor |
-| `canvas_delete_node` | Delete a node with no children |
-| `canvas_create_edge` | Create an edge |
-| `canvas_delete_edge` | Delete an edge |
-| `canvas_answer_question` | Create an answer for a question and link it |
-| `canvas_create_note` | Synthesize a note from source nodes and add `synthesizes` edges |
-| `canvas_create_diagram` | Generate an Archify diagram and attach it to a node |
-| `canvas_arrange` | Re-layout: compact, layered, force, radial, or grid |
-| `canvas_set_view` | Camera x/y/zoom, focus, selection, reader |
-| `canvas_focus_node` | Center on a node |
-| `canvas_set_ui` | Theme, reading mode, merged-node visibility |
-| `canvas_highlight` | Highlight nodes or a quote |
-| `canvas_open_reader` | Open the reading panel |
-
-Positions, sizes, camera, theme, and selection are data in the topic JSON. The agent can change them, and the UI applies them; the layout is not hard-coded in the renderer.
-
-## Notes
-
-A note is a **snapshot synthesized from one or more nodes**, not a live view. Sources are recorded as edges; the note body is independent and can be edited, asked about, or merged into.
-
-```json
-{
-  "id": "n1",
-  "kind": "note",
-  "title": "KV cache notes",
-  "body_md": "...",
-  "parent": "a1",
-  "status": "draft",
-  "revision": 1,
-  "style": { "tone": "blue" }
-}
-```
-
-```json
-{ "from": "a1", "to": "n1", "kind": "synthesizes", "label": "整理" }
-```
-
-- `synthesizes` goes **source → note**
-- `parent` is the primary source for layout; a note can have many sources
-- `POST /api/notes` or `canvas_create_note` creates the note and source edges
-- A question can anchor to a note; an answer can merge back into it
-- `GET /api/state` and `canvas_get_node` return derived `sources` for notes
-- Re-synthesizing rewrites the note and bumps `revision`; sources do not auto-update it
-
-## Diagrams
-
-`canvas_create_diagram` accepts a small graph spec:
-
-```json
-{
-  "type": "architecture",
-  "title": "Request path",
-  "attach_to": "a1",
-  "nodes": [
-    { "id": "client", "label": "Client", "type": "external" },
-    { "id": "api", "label": "API", "type": "backend" }
-  ],
-  "edges": [{ "from": "client", "to": "api", "label": "HTTPS" }]
-}
-```
-
-The server translates it into Archify JSON, runs `archify finalize` and `export-svg`, then attaches the HTML/SVG to the node. The canvas shows the SVG preview; clicking it opens the full interactive diagram inside an iframe overlay.
-
-Archify is optional. If it is not installed, text editing and the rest of the agent loop still work; diagram calls return an installation error. The default lookup path is `~/.claude/skills/archify/bin/archify.mjs`; set `ARCHIFY_BIN` to override it.
-
-## Data model
 
 ```json
 {
   "schema_version": 1,
-  "meta": { "title": "Topic", "revision": 0 },
+  "meta": { "title": "KV cache", "revision": 3 },
   "nodes": [
-    {
-      "id": "q1",
-      "kind": "question",
-      "round": 1,
-      "title": "Question",
-      "body_md": "Markdown",
-      "parent": "a1",
-      "status": "pending",
-      "anchor": { "quote": "selected source text" },
-      "x": 80, "y": 80, "w": 560, "h": 220,
-      "style": { "tone": "amber", "opacity": 1, "collapsed": false },
-      "revision": 1
-    }
+    { "id": "q1", "kind": "question", "round": 1, "title": "Why does it use memory",
+      "body_md": "Does decode recompute attention over the whole prefix?", "parent": null,
+      "status": "pending", "x": 80, "y": 80, "w": 560, "h": 220 },
+    { "id": "a1", "kind": "answer", "round": 1, "title": "Answer",
+      "body_md": "No — k and v are kept, and that is what costs memory.", "parent": "q1",
+      "status": "done", "x": 780, "y": 80, "w": 560, "h": 320 }
   ],
   "edges": [{ "from": "q1", "to": "a1", "label": "answer", "kind": "answer" }],
   "main_path": ["q1", "a1"],
-  "view": { "x": 0, "y": 0, "k": 1, "selected": null, "reader": null },
+  "view": { "x": 0, "y": 0, "k": 1, "focus": null, "selected": null, "reader": null },
   "ui": { "theme": "auto", "reading_mode": false, "show_merged": false }
 }
 ```
 
-`kind` is `question`, `answer`, or `note`. `status` is `pending`, `answered`, `draft`, `merged`, or `done`. Edge kinds are `answer`, `followup`, `synthesizes`, `reference`, and `merged`. Every write creates a full JSON snapshot under `history/`; the Undo button restores the latest one.
+`kind` is `question` / `answer` / `note`; `status` is `pending` / `answered` / `merged` / `done`. A node may carry `anchor.quote` (the passage a follow-up hangs on) and `diagrams` (files in `diagrams/`).
 
-## Security and privacy
+Layout is deterministic: `horizontal` (the default — the chain reads left to right, follow-ups stack under the node they belong to), `layered`, `radial`, `grid`, `compact`.
 
-- The server binds `127.0.0.1` by default.
-- `config.json` is gitignored and mode 0600.
-- The browser never receives the API key.
-- Topic content is sent to the configured LLM provider when you ask the agent.
-- There is no telemetry.
-- Markdown is rendered with a small sanitizer; this is not a hardened sandbox. Do not open untrusted topic files.
+## Tools
 
-## Status
+Registered for every session in DSH. Arguments take an absolute path, a path relative to the session's working directory, or a canvas title.
 
-Early. The core canvas, editing, merge, agent loop, and Archify integration are usable, but the API and JSON schema may change.
+| Tool | Purpose |
+|:--|:--|
+| `canvas_list` / `canvas_state` | List canvases; read the compact state (nodes, edges, camera, ui). |
+| `canvas_node` | Read one node in full (600 characters by default). |
+| `canvas_create` / `canvas_update` / `canvas_delete` | Create (auto-links to its parent) / rewrite / delete a node. |
+| `canvas_answer` | Answer a question: append an answer node and mark the question answered. |
+| `canvas_edge` | Link or unlink two nodes. |
+| `canvas_arrange` | Re-lay the graph — deterministic, no model call. |
+| `canvas_focus` / `canvas_highlight` / `canvas_ui` | Move the camera to a node / flash a highlight / switch theme and reading mode. |
+| `canvas_attach_diagram` | Hang an SVG/HTML diagram (for example an Archify export) on a node. |
+
+More than one agent can drive the same file: the panel, the CLI and the agent's own file tools all converge on `topic.canvas.json`, and whichever writes last publishes `topic` to every open panel.
+
+## Install
+
+In DeepSeek Harness (0.2.x with the right sidebar): **Plugins → Add plugin**, pointing at this directory, or the `plugin_manager` tool with `install_bundle`. The bundle ships its own patch.
+
+Manual installation:
+
+```sh
+ln -s /path/to/agentic-canvas ~/.dsh/profiles/node_modules/dsh-agentic-canvas
+```
+
+```yaml
+# ~/.dsh/profiles/web/cordis.patch.yml
+- insert:
+    - id: dsh-agentic-canvas
+      name: 'dsh-agentic-canvas'
+```
+
+Without DSH:
+
+```sh
+git clone https://github.com/iyidgnaw/agentic-canvas.git
+cd agentic-canvas
+node bin/canvas.mjs serve examples/demo.topic.canvas.json --port 8787
+node bin/canvas.mjs build examples/demo.topic.canvas.json   # → a single read-only HTML file
+```
+
+## How it is put together
+
+```text
+lib/page.js       the renderer page: inject the canvas, rewrite one API line
+lib/api.js        the HTTP API (one implementation, both hosts)
+lib/store.js      read / write / snapshot / geometry / layout algorithm
+lib/channels.js   one SSE channel + file watcher per canvas
+lib/tools.js      the agent's canvas_* tools
+lib/serve.js      the standalone host
+index.js          the DSH host half: routes + tool registration
+client.js         the DSH browser half: the canvas tab
+renderer/         template.html + vendored marked — the page both hosts draw
+```
+
+## Limits
+
+- A canvas lives in one working directory; assets are confined to its own folder.
+- No collaborative editing: writes are serialized per file, last write wins.
+- The panel frames the graph for its own width, anchored at the first node; the camera a standalone window saved stays with standalone.
+- The renderer template is a contract: it needs its data placeholder and its API-base line, and the host fails loudly rather than drawing half a canvas.
+
+## Credits
+
+Markdown rendering by [marked](https://github.com/markedjs/marked) (MIT), vendored in `renderer/vendor/`. Diagrams can be produced by [Archify](https://github.com/tt-a1i/archify); they are plain files hung on a node. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT. See [LICENSE](LICENSE).

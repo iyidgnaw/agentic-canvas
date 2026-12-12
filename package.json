@@ -1,25 +1,69 @@
 {
-  "name": "agentic-canvas",
-  "version": "0.2.0",
-  "description": "A local-first, agent-operable canvas for long-form Q&A and diagrams.",
-  "type": "module",
+  "name": "dsh-agentic-canvas",
+  "version": "0.3.0",
+  "description": "A local-first discussion canvas your agent can operate: one node per question and answer, driven from the DeepSeek Harness sidebar or a standalone viewer",
   "license": "MIT",
-  "engines": {
-    "node": ">=20.11"
+  "type": "module",
+  "main": "index.js",
+  "bin": {
+    "agentic-canvas": "./bin/canvas.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./lib/*": "./lib/*",
+    "./renderer/template.html": "./renderer/template.html",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "bin",
+    "lib",
+    "renderer",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "examples",
+    "icon.svg",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md",
+    "README.zh.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "serve": "node bin/canvas.mjs serve",
+    "build": "node bin/canvas.mjs build",
+    "demo:serve": "node bin/canvas.mjs serve examples/demo.topic.canvas.json --port 8787",
+    "demo:build": "node bin/canvas.mjs build examples/demo.topic.canvas.json examples/demo.canvas.html"
   },
   "keywords": [
     "canvas",
-    "llm",
+    "agentic",
     "agent",
-    "diagram",
-    "archify",
-    "local-first"
+    "llm",
+    "local-first",
+    "deepseek-harness",
+    "dsh-plugin",
+    "diagram"
   ],
-  "scripts": {
-    "build": "node build.mjs",
-    "serve": "node serve.mjs",
-    "demo:build": "node build.mjs examples/demo.topic.canvas.json examples/demo.canvas.html",
-    "demo:serve": "node serve.mjs examples/demo.topic.canvas.json --port 8787"
+  "engines": {
+    "node": ">=22"
   },
   "repository": {
     "type": "git",

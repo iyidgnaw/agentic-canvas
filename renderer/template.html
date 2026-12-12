@@ -957,7 +957,13 @@
         }).catch(() => {});
       }
       if (changed) { drawEdges(visibleNodes()); drawMinimap(); }
-      if (state.autoFit) { state.autoFit = false; fitView(); }
+      // Only auto-fit a document that carries no camera of its own: an embedding
+      // host (the DSH panel) frames the graph for its own width, and a late fit
+      // would undo that.
+      if (state.autoFit) {
+        state.autoFit = false;
+        if (state.view.x === 0 && state.view.y === 0 && state.view.k === 1) fitView();
+      }
     }, 900);
   }
 

@@ -2,20 +2,17 @@
 
 ## marked
 
-`vendor/marked.min.js` bundles marked v12.0.2.
+`renderer/vendor/marked.min.js` bundles marked v12.0.2.
 
 - Copyright (c) 2011-2024, Christopher Jeffrey
 - License: MIT
 - https://github.com/markedjs/marked
 
-## Archify
+marked is the only runtime dependency this project ships. It is inlined into the
+served page, so a canvas works with no network access.
 
-The optional `canvas_create_diagram` tool invokes the Archify CLI if it is
-installed. Archify is not bundled with this repository.
+## Archify (optional, not bundled)
 
-- License: Apache-2.0
-- https://github.com/tt-a1i/archify
-
-## Fonts and UI assets
-
-The canvas uses system fonts. No fonts or icon assets are bundled.
+Diagrams shown on nodes can be produced by [Archify](https://github.com/tt-a1i/archify).
+Archify is not vendored here: `canvas_attach_diagram` only points a node at SVG
+and HTML files that already exist in the canvas' `diagrams/` directory.
