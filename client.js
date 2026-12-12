@@ -278,31 +278,33 @@ window.__ModuleLoader__.load({
         }
       }, [selected, listing.canvases, routeAsk])
 
-      // The renderer fits its camera when it loads and never refits on resize, so
-      // a panel that just went fullscreen (or was dragged wider) would keep the
-      // narrow camera. Reload the frame when the width really changes.
+      // The renderer fits its camera when it loads and never refits on resize,
+      // so a pane that just went fullscreen (or was dragged wider) needs a fresh
+      // load to frame the graph again. Only a *significant* size change reloads:
+      // feeding every resize back into the iframe URL would loop forever.
       useEffect(() => {
         const host = frameHost.current
         if (host === null || typeof ResizeObserver === 'undefined') return undefined
-        let width = host.getBoundingClientRect().width
-        let timer = 0
+        let last = { width: 0, height: 0 }
         const observer = new ResizeObserver(entries => {
           const rect = entries[0]?.contentRect
           if (rect === undefined) return
-          setViewport({ width: rect.width, height: rect.height })
-          if (width === 0 || Math.abs(rect.width - width) / width < 0.25) {
-            width = rect.width
+          const width = rect.width
+          const height = rect.height
+          if (width === 0 || height === 0) return
+          if (last.width === 0) {
+            last = { width, height }
+            setViewport({ width, height })
             return
           }
-          width = rect.width
-          clearTimeout(timer)
-          timer = window.setTimeout(() => setReloadSeq(seq => seq + 1), 280)
+          const widthJump = Math.abs(width - last.width) / last.width
+          const heightJump = Math.abs(height - last.height) / last.height
+          if (widthJump < 0.12 && heightJump < 0.12) return
+          last = { width, height }
+          setViewport({ width, height })
         })
         observer.observe(host)
-        return () => {
-          clearTimeout(timer)
-          observer.disconnect()
-        }
+        return () => observer.disconnect()
       }, [selected])
 
       useEffect(() => {
