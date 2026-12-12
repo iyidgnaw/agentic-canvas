@@ -67,6 +67,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/iyidgnaw/agentic-canvas.git"
+    "url": "https://github.com/iyidgnaw/dsh-agentic-canvas.git"
+  },
+  "homepage": "https://github.com/iyidgnaw/dsh-agentic-canvas#readme",
+  "bugs": {
+    "url": "https://github.com/iyidgnaw/dsh-agentic-canvas/issues"
   }
 }

@@ -96,7 +96,7 @@ ln -s /path/to/agentic-canvas ~/.dsh/profiles/node_modules/dsh-agentic-canvas
 不装 DSH：
 
 ```sh
-git clone https://github.com/iyidgnaw/agentic-canvas.git
+git clone https://github.com/iyidgnaw/dsh-agentic-canvas.git
 cd agentic-canvas
 node bin/canvas.mjs serve examples/demo.topic.canvas.json --port 8787
 node bin/canvas.mjs build examples/demo.topic.canvas.json   # → 一个只读 HTML 文件
