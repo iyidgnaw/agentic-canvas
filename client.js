@@ -496,6 +496,10 @@ window.__ModuleLoader__.load({
       }, Body)), 'agentic-canvas: tab body')
     }
 
-    return { inject, apply }
+    // Built client bundles mark their exports object as a module namespace; a
+    // hand-written one has to do the same or the loader will not materialize it.
+    const plugin = { inject, apply }
+    Object.defineProperty(plugin, Symbol.toStringTag, { value: 'Module' })
+    return plugin
   },
 })
