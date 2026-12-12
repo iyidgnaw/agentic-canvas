@@ -456,7 +456,7 @@
     <textarea id="composer-text" placeholder="输入你的问题或修改要求…"></textarea>
     <div class="row">
       <button id="composer-cancel">取消</button>
-      <button id="composer-pending">仅记录为 pending</button>
+      <button id="composer-pending" title="只把它记成画布上的待回答节点，不发给 agent">先记下</button>
       <button id="composer-submit" class="primary">提交</button>
     </div>
   </div>
@@ -570,6 +570,7 @@
 
   const initial = JSON.parse(document.getElementById("canvas-data").textContent);
   const isFile = location.protocol === "file:";
+  const isEmbedded = initial.meta?.embed === true;
   const API = isFile ? "http://127.0.0.1:8787" : "";
   const topicKey = (initial.meta && initial.meta.title ? initial.meta.title : "topic")
     .replace(/[^a-zA-Z0-9一-龥_-]+/g, "-").slice(0, 60);
@@ -844,7 +845,7 @@
         <div class="marks">${statusMark(n)}</div>
         <div class="node-actions">
           <button data-act="edit" title="编辑这个 node">编辑</button>
-          <button data-act="note" title="整理成学习笔记">整理成笔记</button>
+          <button data-act="note" title="把这段整理成学习笔记">笔记</button>
           ${canMerge(n) ? `<button data-act="merge" title="合并回原文">合并</button>` : ""}
           <button data-act="link" title="复制深链接">链接</button>
         </div>
@@ -1483,7 +1484,9 @@
         const j = JSON.parse(e.data);
         appendAgentLog(`done · ${j.steps || "?"} steps`, "done");
         if (j.topic) applyTopic(j.topic);
-        if (j.node) openReader(j.node.id);
+        // Inside a host (DSH) the answer is already in the chat; opening the
+        // reading pane here would cover the map the user is watching.
+        if (j.node && !isEmbedded) openReader(j.node.id);
         else if (j.content) toast(j.content.slice(0, 180));
       } catch {}
     });

@@ -151,14 +151,21 @@ window.__ModuleLoader__.load({
      * @param {{path: string, rel?: string, question_id: string, question: string}} ask - the event.
      * @returns {string} draft text.
      */
+    /**
+     * Build the chat message that hands a canvas question to the session's agent.
+     *
+     * Short on purpose: the question is already a node with its anchor, and the
+     * agent has canvas tools to read it — the message only has to say which node
+     * and how to answer.
+     * @param {{path: string, rel?: string, question_id: string, question: string}} ask - the event.
+     * @returns {string} draft text.
+     */
     function questionDraft(ask) {
       const where = ask.rel ?? ask.path
       return [
-        `画布追问：${where} 的节点 ${ask.question_id}`,
+        `回答画布节点 ${ask.question_id}（${where}），用 canvas_answer 写回：`,
         '',
         ask.question,
-        '',
-        `回答后把答案追加成这个问题的 answer 节点（parent = ${ask.question_id}，写回 ${ask.path}），并在聊天里讲一遍。`,
       ].join('\n')
     }
 
