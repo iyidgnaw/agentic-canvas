@@ -18,7 +18,8 @@
  */
 
 window.__ModuleLoader__.load({
-  id: 'agentic-canvas',
+  // The factory id must be the package name: the boot manifest keys modules by it.
+  id: 'dsh-agentic-canvas',
   factory(require) {
     const React = require('react')
     const { useCallback, useEffect, useRef, useState } = React
