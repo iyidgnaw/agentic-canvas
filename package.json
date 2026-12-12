@@ -24,6 +24,7 @@
     "lib",
     "renderer",
     "cordis.patch.yml",
+    "assets",
     "locale/*.json",
     "docs",
     "examples",

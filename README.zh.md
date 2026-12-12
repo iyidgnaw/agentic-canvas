@@ -4,7 +4,11 @@
 
 它有两个去处：**DeepSeek Harness 右侧边栏里的 Canvas tab**（由你正在对话的那个 agent 来操作它），或者一个不需要 agent 的 **standalone 浏览器视图**。
 
-![画布 tab 与聊天并排](docs/screenshots/panel.png)
+![在画布里提问：问题成为节点，聊天给出答案，图跟着长出来](assets/demo.gif)
+
+左边那行问题，就是右边刚长出来的那个节点。
+
+![画布 tab 与聊天并排](assets/panel.png)
 
 ## 只有一个 agent，不是两个
 
@@ -103,6 +107,8 @@ node bin/canvas.mjs build examples/demo.topic.canvas.json   # → 一个只读 H
 ```
 
 ## 代码结构
+
+![整张图，适配后](assets/canvas.png)
 
 ```text
 lib/page.js       渲染页：注入画布 JSON，改一行 API 基址

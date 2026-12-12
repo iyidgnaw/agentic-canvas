@@ -4,7 +4,11 @@ A local-first discussion canvas for long-form Q&A. One topic is one JSON file; o
 
 It runs in two places: as a **tab in the DeepSeek Harness sidebar**, where the agent you are already talking to operates it, or as a **standalone viewer** you can `npx`-run with no agent at all.
 
-![The canvas tab beside the chat](docs/screenshots/panel.png)
+![Ask inside the canvas: the question becomes a node, the chat answers it, the map grows](assets/demo.gif)
+
+Two panes, one file: the question on the left is the same node that just appeared on the right.
+
+![The canvas tab beside the chat](assets/panel.png)
 
 ## One agent, not two
 
@@ -103,6 +107,8 @@ node bin/canvas.mjs build examples/demo.topic.canvas.json   # → a single read-
 ```
 
 ## How it is put together
+
+![The whole graph, fitted](assets/canvas.png)
 
 ```text
 lib/page.js       the renderer page: inject the canvas, rewrite one API line
