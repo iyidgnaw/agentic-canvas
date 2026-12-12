@@ -4,11 +4,13 @@
 
 它有两个去处：**DeepSeek Harness 右侧边栏里的 Canvas tab**（由你正在对话的那个 agent 来操作它），或者一个不需要 agent 的 **standalone 浏览器视图**。
 
-![在画布里提问：问题成为节点，聊天给出答案，图跟着长出来](assets/demo.gif)
+选中一段就提问：问题先落成节点，agent 把答案写回来，图跟着长出来。
 
-左边那行问题，就是右边刚长出来的那个节点。
+![选中 → 追问 → 答案成为新节点](assets/ask.gif)
 
-![画布 tab 与聊天并排](assets/panel.png)
+给它一堆互相压着的节点，说一句「整理」——按阅读路径重新排开：
+
+![压在一起的节点被重排成从左往右的流](assets/arrange.gif)
 
 ## 只有一个 agent，不是两个
 
@@ -108,7 +110,7 @@ node bin/canvas.mjs build examples/demo.topic.canvas.json   # → 一个只读 H
 
 ## 代码结构
 
-![整张图，适配后](assets/canvas.png)
+![整张图](assets/canvas.png)
 
 ```text
 lib/page.js       渲染页：注入画布 JSON，改一行 API 基址
