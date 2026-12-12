@@ -146,7 +146,11 @@
   .node.streaming { border-left-color: var(--blue); }
   .node.merged { opacity: .55; border-style: dashed; }
   .node-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
-  .chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .marks { display: flex; align-items: center; gap: 6px; min-height: 14px; }
+  .state-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .state-dot.awaiting { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
+  .state-dot.busy { background: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); animation: state-pulse 1.4s ease-in-out infinite; }
+  @keyframes state-pulse { 50% { opacity: .35; } }
   .chip {
     font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; font-weight: 700;
     padding: 3px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted);
@@ -207,7 +211,8 @@
   .diagrams img { display: block; width: 100%; height: auto; max-height: 130px; object-fit: contain; background: #fff; }
   .diagrams figcaption { font-size: 11.5px; color: var(--muted); padding: 7px 10px; }
   .diagrams a { color: inherit; text-decoration: none; }
-  .node-foot { margin-top: 12px; font-size: 10.5px; color: var(--muted); display: flex; gap: 8px; }
+  .node-foot { margin-top: 12px; font-size: 10.5px; color: var(--muted); display: flex; gap: 8px; opacity: 0; transition: opacity .15s; }
+  .node:hover .node-foot, .node.selected .node-foot { opacity: 1; }
   .edge-label { font-size: 11px; fill: var(--muted); font-family: var(--sans); }
   .edge-label-bg { fill: var(--bg); opacity: .92; }
   .reading #nodes .node:not(.main) { opacity: .18; }
@@ -776,13 +781,14 @@
     state.applyingRemote = false;
   }
 
-  function statusChip(n) {
+  // One dot, only while something is waiting on you. A finished node says
+  // nothing: the answer is right there, and a "done" label only adds noise.
+  function statusMark(n) {
     const s = n.status || (n.kind === "question" ? "pending" : "done");
-    if (s === "pending") return `<span class="chip pending">pending</span>`;
-    if (s === "streaming") return `<span class="chip streaming">生成中</span>`;
-    if (s === "draft") return `<span class="chip pending">草稿</span>`;
-    if (s === "merged") return `<span class="chip merged">已合并</span>`;
-    return `<span class="chip done">${n.kind === "question" ? "已提问" : "done"}</span>`;
+    if (s === "pending") return `<span class="state-dot awaiting" title="待回答"></span>`;
+    if (s === "streaming") return `<span class="state-dot busy" title="正在写"></span>`;
+    if (s === "draft") return `<span class="state-dot awaiting" title="草稿"></span>`;
+    return "";
   }
 
   function diagramsHtml(n) {
@@ -832,11 +838,7 @@
     el.style.width = (n.w || 560) + "px";
     el.innerHTML = `
       <div class="node-top">
-        <div class="chips">
-          <span class="chip round">R${n.round || 1}</span>
-          <span class="chip">${n.kind === "question" ? "问题" : n.kind === "answer" ? "回答" : "笔记"}</span>
-          ${statusChip(n)}
-        </div>
+        <div class="marks">${statusMark(n)}</div>
         <div class="node-actions">
           <button data-act="edit" title="编辑这个 node">编辑</button>
           <button data-act="note" title="整理成学习笔记">整理成笔记</button>
@@ -851,7 +853,6 @@
       ${diagramsHtml(n)}
       ${sourcesHtml(n)}
       <div class="node-foot">
-        ${n.revision ? `<span>rev ${n.revision}</span>` : ""}
         ${n.updated ? `<span>${shortTime(n.updated)}</span>` : ""}
         ${n.status === "merged" && n.merged_into ? `<span>→ ${esc(n.merged_into)}</span>` : ""}
       </div>

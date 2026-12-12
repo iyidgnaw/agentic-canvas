@@ -343,7 +343,7 @@ window.__ModuleLoader__.load({
           },
         }, rows.length === 0
           ? h('option', { value: '' }, tr('state.loading'))
-          : rows.map(entry => h('option', { key: entry.path, value: entry.path }, entry.title === entry.rel ? entry.rel : `${entry.title} · ${entry.rel}`))),
+          : rows.map(entry => h('option', { key: entry.path, value: entry.path, title: entry.rel }, entry.title))),
         h('button', {
           type: 'button',
           title: tr('action.refresh'),
@@ -399,10 +399,7 @@ window.__ModuleLoader__.load({
             borderTop: '1px solid var(--dsh-color-border, rgba(128,128,128,.24))',
           },
         }, notice),
-        root === '' ? null : h('div', {
-          style: { flex: 'none', padding: '3px 8px', fontSize: '10.5px', color: 'var(--dsh-color-text-muted, #8a8a8a)', opacity: 0.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-          title: root,
-        }, root),
+        // The container path is plumbing; it stays in the picker's tooltip.
       )
     }
 
